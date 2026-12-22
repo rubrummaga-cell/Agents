@@ -18,6 +18,13 @@ chiffres calculés par des outils fixes en Python (pandas).
 | `alphagenome_list_conditions` | Liste les tissus et types cellulaires que l'API AlphaGenome peut prédire |
 | `alphagenome_score_variant` | Score l'effet régulateur d'une variante génétique avec AlphaGenome (usage non commercial) |
 | `alphafold_get_structure` | Structure AlphaFold pré-calculée d'une protéine UniProt : pLDDT, confiance, liens PDB/CIF (gratuit, sans clé) |
+| `uniprot_get_protein` | Annotations UniProt : fonction, localisation, gènes, maladies liées |
+| `pdb_get_entry` | Structure expérimentale RCSB PDB : méthode, résolution, dépôt |
+| `pubmed_search` | Recherche PubMed : articles, revues, dates (cite les PMID) |
+| `ensembl_get_gene` | Fiche Ensembl d'un gène : ID, description, position |
+| `opentargets_get_diseases` | Maladies associées à une cible médicamenteuse, avec scores de preuve |
+| `chembl_get_molecule` | Molécule ChEMBL : formule, poids, règle des 5, phases |
+| `clinicaltrials_search` | Essais cliniques ClinicalTrials.gov : statut, phase, conditions |
 
 Aucune exécution de code arbitraire sur les données : pas de sandbox, et les instructions de
 l'agent interdisent tout calcul qui ne vient pas d'un outil.

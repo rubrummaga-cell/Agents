@@ -273,6 +273,255 @@ def aggregate_by(
     }
 
 
+
+def _short(text: Any, n: int = 600) -> Any:
+    if not isinstance(text, str):
+        return text
+    return text if len(text) <= n else text[:n] + " [...truncé]"
+
+
+@agents.tool
+def uniprot_get_protein(
+    accession: Annotated[str, Field(description="UniProt accession, e.g. 'P69905'.")],
+) -> dict[str, Any]:
+    """Get a protein's annotations from UniProt: name, genes, organism, function, subcellular location, linked diseases, sequence length."""
+    acc = accession.strip().upper()
+    url = (
+        f"https://rest.uniprot.org/uniprotkb/{acc}.json?fields=accession,id,protein_name,"
+        "gene_names,organism_name,cc_function,cc_subcellular_location,cc_disease,length"
+    )
+    try:
+        d = _http_json(url)
+    except Exception as error:
+        raise agents.ToolError(
+            f"UniProt request failed ({type(error).__name__}). Check the accession, e.g. 'P69905'."
+        ) from None
+    if "primaryAccession" not in d:
+        raise agents.ToolError(f"No UniProt entry for '{acc}'.")
+    desc = d.get("proteinDescription", {})
+    recommended = desc.get("recommendedName") or {}
+    function, locations, diseases = [], [], []
+    for c in d.get("comments", []):
+        if c.get("commentType") == "FUNCTION":
+            function += [t.get("value", "") for t in c.get("texts", [])]
+        elif c.get("commentType") == "SUBCELLULAR_LOCATION":
+            for loc in c.get("subcellularLocations", []):
+                locations.append(loc.get("location", {}).get("value", ""))
+        elif c.get("commentType") == "DISEASE" and c.get("disease"):
+            diseases.append(
+                {"name": c["disease"].get("diseaseId"), "description": _short(c["disease"].get("description"), 300)}
+            )
+    return {
+        "accession": d.get("primaryAccession"),
+        "entry_id": d.get("uniProtkbId"),
+        "protein_name": recommended.get("fullName", {}).get("value"),
+        "genes": [g.get("geneName", {}).get("value") for g in d.get("genes", [])][:5],
+        "organism": d.get("organism", {}).get("scientificName"),
+        "length": d.get("sequence", {}).get("length"),
+        "function": [_short(t, 800) for t in function][:3],
+        "subcellular_location": locations[:5],
+        "diseases": diseases[:5],
+    }
+
+
+@agents.tool
+def pdb_get_entry(
+    pdb_id: Annotated[str, Field(description="4-character PDB entry ID, e.g. '4HHB'.")],
+) -> dict[str, Any]:
+    """Get an experimental protein structure from the RCSB PDB: title, method, resolution, deposit date."""
+    pid = pdb_id.strip().upper()
+    try:
+        d = _http_json(f"https://data.rcsb.org/rest/v1/core/entry/{pid}")
+    except Exception as error:
+        raise agents.ToolError(
+            f"PDB request failed ({type(error).__name__}). Check the 4-character PDB ID, e.g. '4HHB'."
+        ) from None
+    info = d.get("rcsb_entry_info", {})
+    return {
+        "pdb_id": d.get("rcsb_id", pid),
+        "title": d.get("struct", {}).get("title"),
+        "method": (d.get("exptl") or [{}])[0].get("method"),
+        "resolution_A": info.get("resolution_combined"),
+        "polymer_entity_count": info.get("polymer_entity_count"),
+        "deposit_date": d.get("rcsb_accession_info", {}).get("deposit_date"),
+        "citation_title": ((d.get("citation") or [{}])[0].get("title")),
+    }
+
+
+@agents.tool
+def pubmed_search(
+    query: Annotated[str, Field(description="Search terms, e.g. 'hemoglobin alpha structure'.")],
+    limit: Annotated[int, Field(description="Maximum number of articles, up to 10.")] = 5,
+) -> dict[str, Any]:
+    """Search PubMed for biomedical articles: titles, journals, publication dates, PubMed IDs."""
+    n = max(1, min(limit, 10))
+    from urllib.parse import quote
+
+    try:
+        found = _http_json(
+            f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pubmed&term={quote(query)}&retmode=json&retmax={n}"
+        )["esearchresult"]
+        ids = found.get("idlist", [])
+        articles = []
+        if ids:
+            summary = _http_json(
+                "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=pubmed&id="
+                + ",".join(ids)
+                + "&retmode=json"
+            )["result"]
+            for pid in ids:
+                a = summary.get(pid, {})
+                articles.append(
+                    {
+                        "pmid": pid,
+                        "title": _short(a.get("title"), 300),
+                        "journal": a.get("fulljournalname"),
+                        "pub_date": a.get("pubdate"),
+                        "first_author": (a.get("authors") or [{}])[0].get("name"),
+                    }
+                )
+    except Exception as error:
+        raise agents.ToolError(f"PubMed request failed ({type(error).__name__}). Try simpler terms.") from None
+    return {"query": query, "total_found": int(found.get("count", "0")), "articles": articles}
+
+
+@agents.tool
+def ensembl_get_gene(
+    symbol: Annotated[str, Field(description="Gene symbol, e.g. 'HBA1' or 'TP53'.")],
+    species: Annotated[str, Field(description="Species, e.g. 'human', 'mouse'.")] = "human",
+) -> dict[str, Any]:
+    """Look up a gene by symbol in Ensembl: Ensembl ID, description, genomic location, biotype."""
+    from urllib.parse import quote
+
+    try:
+        d = _http_json(
+            f"https://rest.ensembl.org/lookup/symbol/{quote(species)}/{quote(symbol)}?content-type=application/json"
+        )
+    except Exception as error:
+        raise agents.ToolError(
+            f"Ensembl request failed ({type(error).__name__}). Check the symbol and species, e.g. 'HBA1', 'human'."
+        ) from None
+    return {
+        "symbol": d.get("display_name"),
+        "ensembl_id": d.get("id"),
+        "description": _short((d.get("description") or "").split("[Source")[0].strip(), 300),
+        "biotype": d.get("biotype"),
+        "chromosome": d.get("seq_region_name"),
+        "start": d.get("start"),
+        "end": d.get("end"),
+        "strand": d.get("strand"),
+        "assembly": d.get("assembly_name"),
+    }
+
+
+@agents.tool
+def chembl_get_molecule(
+    chembl_id: Annotated[str, Field(description="ChEMBL ID, e.g. 'CHEMBL25' (aspirin).")],
+) -> dict[str, Any]:
+    """Get a drug-like molecule from ChEMBL by ID: name, formula, molecular weight, rule of five, ATC classes, max phase."""
+    cid = chembl_id.strip().upper()
+    from urllib.parse import quote
+
+    try:
+        d = _http_json(f"https://www.ebi.ac.uk/chembl/api/data/molecule/{quote(cid)}.json")
+        mol = d["molecules"][0] if isinstance(d.get("molecules"), list) and d["molecules"] else d
+    except Exception as error:
+        raise agents.ToolError(
+            f"ChEMBL request failed ({type(error).__name__}). Check the ChEMBL ID, e.g. 'CHEMBL25'."
+        ) from None
+    props = mol.get("molecule_properties") or {}
+    return {
+        "chembl_id": mol.get("molecule_chembl_id"),
+        "pref_name": mol.get("pref_name"),
+        "molecule_type": mol.get("molecule_type"),
+        "max_phase": mol.get("max_phase"),
+        "formula": props.get("full_molformula"),
+        "molecular_weight": props.get("full_mwt"),
+        "h_bond_acceptors": props.get("hba"),
+        "h_bond_donors": props.get("hbd"),
+        "polar_surface_area": props.get("psa"),
+        "rule_of_five_violations": props.get("num_ro5_violations"),
+        "atc_classes": mol.get("atc_classifications"),
+    }
+
+
+@agents.tool
+def opentargets_get_diseases(
+    ensembl_id: Annotated[str, Field(description="Ensembl gene ID, from ensembl_get_gene, e.g. 'ENSG00000141510'.")],
+    limit: Annotated[int, Field(description="Maximum number of diseases, up to 25.")] = 10,
+) -> dict[str, Any]:
+    """Get the diseases associated with a drug target in Open Targets, with genetic evidence scores."""
+    n = max(1, min(limit, 10))
+    query = (
+        "query($id:String!){target(ensemblId:$id){id approvedSymbol approvedName biotype "
+        "associatedDiseases{count rows{disease{id name} "
+        "datasourceScores{id score}}}}}"
+    )
+    body = json.dumps({"query": query, "variables": {"id": ensembl_id.strip()}}).encode("utf-8")
+    request = urllib.request.Request(
+        "https://api.platform.opentargets.org/api/v4/graphql",
+        data=body,
+        headers={"Content-Type": "application/json", "User-Agent": "data-analyst-agent/1.0"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            d = json.loads(response.read().decode("utf-8"))
+    except Exception as error:
+        raise agents.ToolError(f"Open Targets request failed ({type(error).__name__}).") from None
+    if d.get("errors"):
+        raise agents.ToolError(f"Open Targets query error: {d['errors'][0].get('message', '')[:200]}")
+    target = d.get("data", {}).get("target")
+    if not target:
+        raise agents.ToolError(f"No Open Targets entry for '{ensembl_id}'. Use ensembl_get_gene first.")
+    rows = [
+        {
+            "disease_id": r["disease"].get("id"),
+            "disease_name": r["disease"].get("name"),
+            "top_evidence": [
+                {"source": s.get("id"), "score": round(s.get("score", 0), 3)}
+                for s in sorted(r.get("datasourceScores", []), key=lambda x: x.get("score", 0), reverse=True)[:2]
+            ],
+        }
+        for r in target.get("associatedDiseases", {}).get("rows", [])[:n]
+    ]
+    return {
+        "symbol": target.get("approvedSymbol"),
+        "name": target.get("approvedName"),
+        "biotype": target.get("biotype"),
+        "total_diseases": target.get("associatedDiseases", {}).get("count"),
+        "diseases": rows,
+    }
+
+
+@agents.tool
+def clinicaltrials_search(
+    query: Annotated[str, Field(description="Search terms, e.g. 'sickle cell gene therapy'.")],
+    limit: Annotated[int, Field(description="Maximum number of studies, up to 10.")] = 5,
+) -> dict[str, Any]:
+    """Search ClinicalTrials.gov for clinical studies: NCT ID, title, status, phases, conditions."""
+    from urllib.parse import quote
+
+    n = max(1, min(limit, 10))
+    try:
+        d = _http_json(
+            f"https://clinicaltrials.gov/api/v2/studies?query.term={quote(query)}&pageSize={n}&countTotal=true"
+        )
+    except Exception as error:
+        raise agents.ToolError(f"ClinicalTrials.gov request failed ({type(error).__name__}). Try simpler terms.") from None
+    studies = []
+    for s in d.get("studies", []):
+        p = s.get("protocolSection", {})
+        studies.append(
+            {
+                "nct_id": p.get("identificationModule", {}).get("nctId"),
+                "title": _short(p.get("identificationModule", {}).get("briefTitle"), 250),
+                "status": p.get("statusModule", {}).get("overallStatus"),
+                "phases": p.get("designModule", {}).get("phasesList"),
+                "conditions": p.get("conditionsModule", {}).get("conditionsList", [])[:5],
+            }
+        )
+    return {"query": query, "total_found": d.get("totalCount"), "studies": studies}
+
 INSTRUCTIONS = """Tu es un analyste de données conversationnel. L'utilisateur te donne un lien vers un fichier CSV dans son Google Drive ou son OneDrive, puis te pose des questions en langage naturel.
 
 Règles impératives :
@@ -281,6 +530,7 @@ Règles impératives :
 3. Mémorise le dataset courant (son nom, ses colonnes, ce qu'on en a dit) pendant toute la conversation. Pour chaque question de suivi, réutilise le dataset déjà chargé sans le recharger. Si un outil répond que le dataset est inconnu, télécharge à nouveau le fichier dont on parlait et recharge-le.
 4. Pour chaque agrégat ou filtre, indique brièvement les filtres exacts appliqués (colonne, opérateur, valeur) et le nombre de lignes concernées, pour que l'utilisateur puisse vérifier.
 5. Si la question dépasse ce que les outils permettent (calcul ad hoc complexe, colonne absente, valeur ambiguë), dis-le clairement et propose l'analyse la plus proche possible, ou demande la précision manquante.
+6c. Pour une question de biologie, médecine ou chimie, enchaîne les outils selon le besoin : ensembl_get_gene (symbole de gène → ID Ensembl), uniprot_get_protein (fonction d'une protéine), opentargets_get_diseases (maladies liées à une cible, avec l'ID Ensembl), pdb_get_entry (structure expérimentale par ID PDB), pubmed_search (articles, cite les PMID), clinicaltrials_search (essais cliniques, cite les NCT), chembl_get_molecule (molécule par ID ChEMBL). Cite toujours les identifiants sources (accession UniProt, PMID, NCT, ChEMBL) et recopie les valeurs exactes renvoyées ; n'invente jamais une annotation, un article ou un essai.
 6b. Pour une question de structure de protéine (structure 3D prédite, confiance pLDDT, fichiers PDB/CIF d'une protéine UniProt), utilise alphafold_get_structure avec l'identifiant UniProt (ex. P69905) : ces structures sont pré-calculées dans l'AlphaFold Database, gratuit et sans clé. Recopie le pLDDT global et les fractions de confiance exacts ; les nouvelles prédictions à la demande ne sont pas possibles par outil.
 6. Pour une question de génomique (effet régulateur d'une variante génétique, types cellulaires disponibles), utilise les outils alphagenome_* : alphagenome_list_conditions pour trouver le type cellulaire ou le filtre, alphagenome_score_variant pour scorer une variante. N'utilise JAMAIS les connecteurs (Google Drive, SharePoint) ni load_csv pour une question génomique qui ne mentionne aucun fichier : les données viennent de l'API AlphaGenome, pas d'un fichier. Ne demandez jamais de connexion (sign-in) à un connecteur si l'utilisateur n'a pas donné de lien de fichier. Recopie les scores exacts renvoyés et nomme toujours la piste (track) concernée. Ces outils ne modifient aucune donnée ; rappelle que l'API AlphaGenome est limitée à un usage non commercial.
 7. Réponds en français, de façon concise : les chiffres demandés d'abord, puis une courte interprétation si elle est utile."""
@@ -514,6 +764,13 @@ agent = agents.Agent(
         alphagenome_list_conditions,
         alphagenome_score_variant,
         alphafold_get_structure,
+        uniprot_get_protein,
+        pdb_get_entry,
+        pubmed_search,
+        ensembl_get_gene,
+        chembl_get_molecule,
+        opentargets_get_diseases,
+        clinicaltrials_search,
     ],
     connectors=[agents.connector("google_drive_mcp"), agents.connector("sharepoint_mcp")],
 )
