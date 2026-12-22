@@ -95,7 +95,7 @@ L'agent a un cerveau par tour, choisi par la variable `AGENT_BRAIN` du `.env` :
 
 | `AGENT_BRAIN` | Modèle | Ce qu'il faut dans le `.env` |
 | --- | --- | --- |
-| `gemini` (défaut) | `gemini-2.5-flash` via l'API Gemini (palier gratuit, ~10 req/min) | `GEMINI_API_KEY=votre-clé` (clé gratuite : aistudio.google.com) |
+| `gemini` | ⚠️ **Compatibilité incertaine** : les modèles Gemini 3.x exigent un `thought_signature` que le SDK ne transmet pas via l'endpoint OpenAI → les appels d'outils échouent (HTTP 400). Dernière piste : `GEMINI_MODEL=gemini-2.0-flash`. Préférer `mistral` ou `qwen3` | `GEMINI_API_KEY=votre-clé` (aistudio.google.com) |
 | `mistral` | `mistral-medium-latest` | `MISTRAL_API_KEY=votre-clé` |
 | `gemma` | `gemma3:12b` en local via Ollama | Ollama lancé + `ollama pull gemma3:12b` ; optionnels : `GEMMA_MODEL`, `OLLAMA_BASE_URL` |
 | `gemma-qat` | `gemma3:12b-it-qat` en local (QAT : ~2x moins de mémoire à qualité quasi identique) | `ollama pull gemma3:12b-it-qat` ; optionnel : `GEMMA_QAT_MODEL` |
