@@ -99,7 +99,7 @@ L'agent a un cerveau par tour, choisi par la variable `AGENT_BRAIN` du `.env` :
 | `mistral` | `mistral-medium-latest` | `MISTRAL_API_KEY=votre-clé` |
 | `gemma` | `gemma3:12b` en local via Ollama | Ollama lancé + `ollama pull gemma3:12b` ; optionnels : `GEMMA_MODEL`, `OLLAMA_BASE_URL` |
 | `gemma-qat` | `gemma3:12b-it-qat` en local (QAT : ~2x moins de mémoire à qualité quasi identique) | `ollama pull gemma3:12b-it-qat` ; optionnel : `GEMMA_QAT_MODEL` |
-| `medgemma` | `medgemma:4b-it-q4_K_M` en local (modèle médical Google : QCM médicaux, rapports d'imagerie) | `ollama pull medgemma:4b-it-q4_K_M` ; variantes : `4b`, `4b-it-q8_0`, `27b`, `27b-it-q4_K_M`/`q8_0` ; optionnel : `MEDGEMMA_MODEL` |
+| `medgemma` | `medgemma:4b-it-q4_K_M` — **ne supporte pas les outils (function calling) : inutilisable comme cerveau de cet agent** (HTTP 400 d'Ollama). Modèle de complétion médicale uniquement | Ne pas utiliser avec cet agent ; `ollama rm medgemma:4b-it-q4_K_M` pour récupérer 3,3 Go |
 | `qwen3` | `qwen3:8b` en local (bon rapport qualité/vitesse, supporte les outils) | `ollama pull qwen3:8b` ; optionnel : `QWEN3_MODEL` |
 | `deepseek-r1` | `deepseek-r1:8b` en local (raisonne pas à pas, très lent sur CPU : il « pense » beaucoup) | `ollama pull deepseek-r1:8b` ; optionnel : `DEEPSEEK_MODEL` |
 | `llama3.3` | `llama3.3:70b` — **~40 Go de RAM requis, irréaliste sans GPU puissant** | `ollama pull llama3.3` ; optionnel : `LLAMA_MODEL` |
