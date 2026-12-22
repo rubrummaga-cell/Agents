@@ -1,6 +1,8 @@
 import io
+import json
 import math
 import os
+import urllib.request
 from typing import Annotated, Any, Literal
 
 import pandas as pd
@@ -279,11 +281,73 @@ Règles impératives :
 3. Mémorise le dataset courant (son nom, ses colonnes, ce qu'on en a dit) pendant toute la conversation. Pour chaque question de suivi, réutilise le dataset déjà chargé sans le recharger. Si un outil répond que le dataset est inconnu, télécharge à nouveau le fichier dont on parlait et recharge-le.
 4. Pour chaque agrégat ou filtre, indique brièvement les filtres exacts appliqués (colonne, opérateur, valeur) et le nombre de lignes concernées, pour que l'utilisateur puisse vérifier.
 5. Si la question dépasse ce que les outils permettent (calcul ad hoc complexe, colonne absente, valeur ambiguë), dis-le clairement et propose l'analyse la plus proche possible, ou demande la précision manquante.
+6b. Pour une question de structure de protéine (structure 3D prédite, confiance pLDDT, fichiers PDB/CIF d'une protéine UniProt), utilise alphafold_get_structure avec l'identifiant UniProt (ex. P69905) : ces structures sont pré-calculées dans l'AlphaFold Database, gratuit et sans clé. Recopie le pLDDT global et les fractions de confiance exacts ; les nouvelles prédictions à la demande ne sont pas possibles par outil.
 6. Pour une question de génomique (effet régulateur d'une variante génétique, types cellulaires disponibles), utilise les outils alphagenome_* : alphagenome_list_conditions pour trouver le type cellulaire ou le filtre, alphagenome_score_variant pour scorer une variante. N'utilise JAMAIS les connecteurs (Google Drive, SharePoint) ni load_csv pour une question génomique qui ne mentionne aucun fichier : les données viennent de l'API AlphaGenome, pas d'un fichier. Ne demandez jamais de connexion (sign-in) à un connecteur si l'utilisateur n'a pas donné de lien de fichier. Recopie les scores exacts renvoyés et nomme toujours la piste (track) concernée. Ces outils ne modifient aucune donnée ; rappelle que l'API AlphaGenome est limitée à un usage non commercial.
 7. Réponds en français, de façon concise : les chiffres demandés d'abord, puis une courte interprétation si elle est utile."""
 
 
 ALPHA_GENOME_ENV_VAR = "ALPHA_GENOME_API_KEY"
+
+ALPHAFOLD_API = "https://alphafold.ebi.ac.uk/api/prediction"
+
+
+def _http_json(url: str, timeout: int = 30) -> Any:
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "data-analyst-agent/1.0",
+            "Accept": "application/json",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+@agents.tool
+def alphafold_get_structure(
+    uniprot_id: Annotated[str, Field(description="UniProt accession, e.g. 'P69905'.")],
+    include_sequence: Annotated[bool, Field(description="Include the full amino-acid sequence in the result.")] = False,
+) -> dict[str, Any]:
+    """Fetch the pre-computed AlphaFold Database structure summary for one UniProt protein (free, no API key)."""
+    uid = uniprot_id.strip().upper()
+    try:
+        data = _http_json(f"{ALPHAFOLD_API}/{uid}")
+    except Exception as error:
+        raise agents.ToolError(
+            f"AlphaFold Database request failed ({type(error).__name__}). "
+            "Check the UniProt accession, e.g. 'P69905'."
+        ) from None
+    if not data:
+        raise agents.ToolError(
+            f"No AlphaFold structure for UniProt ID '{uid}'. "
+            "AlphaFold DB covers reviewed proteins; not every UniProt entry has a model."
+        )
+    entry = data[0]
+    sequence = entry.get("uniprotSequence") or entry.get("sequence") or ""
+    result: dict[str, Any] = {
+        "uniprot_accession": entry.get("uniprotAccession") or uid,
+        "uniprot_id": entry.get("uniprotId"),
+        "description": entry.get("uniprotDescription"),
+        "gene": entry.get("gene"),
+        "organism": entry.get("organismScientificName"),
+        "model_id": entry.get("modelEntityId") or entry.get("entryId"),
+        "pipeline": entry.get("toolUsed"),
+        "latest_version": entry.get("latestVersion"),
+        "model_created_date": entry.get("modelCreatedDate"),
+        "sequence_length": entry.get("uniprotEnd"),
+        "global_plddt": entry.get("globalMetricValue"),
+        "fraction_plddt_very_high": entry.get("fractionPlddtVeryHigh"),
+        "fraction_plddt_confident": entry.get("fractionPlddtConfident"),
+        "fraction_plddt_low": entry.get("fractionPlddtLow"),
+        "fraction_plddt_very_low": entry.get("fractionPlddtVeryLow"),
+        "pdb_url": entry.get("pdbUrl"),
+        "cif_url": entry.get("cifUrl"),
+        "pae_image_url": entry.get("paeImageUrl"),
+        "plddt_doc_url": entry.get("plddtDocUrl"),
+    }
+    if include_sequence:
+        result["sequence"] = sequence
+    return result
 
 
 def _organism(name: str):
@@ -406,6 +470,7 @@ agent = agents.Agent(
         aggregate_by,
         alphagenome_list_conditions,
         alphagenome_score_variant,
+        alphafold_get_structure,
     ],
     connectors=[agents.connector("google_drive_mcp"), agents.connector("sharepoint_mcp")],
 )

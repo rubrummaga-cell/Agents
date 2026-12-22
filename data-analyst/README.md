@@ -17,6 +17,7 @@ chiffres calculés par des outils fixes en Python (pandas).
 | `aggregate_by` | Groupe et agrège (somme, moyenne, médiane, compte, min, max, écart-type, nunique) avec filtres optionnels |
 | `alphagenome_list_conditions` | Liste les tissus et types cellulaires que l'API AlphaGenome peut prédire |
 | `alphagenome_score_variant` | Score l'effet régulateur d'une variante génétique avec AlphaGenome (usage non commercial) |
+| `alphafold_get_structure` | Structure AlphaFold pré-calculée d'une protéine UniProt : pLDDT, confiance, liens PDB/CIF (gratuit, sans clé) |
 
 Aucune exécution de code arbitraire sur les données : pas de sandbox, et les instructions de
 l'agent interdisent tout calcul qui ne vient pas d'un outil.
