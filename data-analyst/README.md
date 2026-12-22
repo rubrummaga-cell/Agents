@@ -52,7 +52,7 @@ Le déploiement géré nécessite un forfait pay-as-you-go ou Enterprise. Sans l
 localement avec les mêmes outils :
 
 ```bash
-git clone https://github.com/rubrummaga-cell/Agent-Maths
+git clone https://github.com/rubrummaga-cell/Agents
 cd Agent-Maths/data-analyst
 uv sync
 echo 'MISTRAL_API_KEY=<votre-clé>' > .env
