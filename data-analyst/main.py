@@ -584,6 +584,28 @@ def _brain() -> tuple[str, dict[str, Any] | None]:
     }
 
 
+def _local_subagent() -> agents.Subagent | None:
+    """Second-opinion subagent on a local Ollama model, used by cloud brains
+    (mistral by default). Disable with LOCAL_SUBAGENT=off."""
+    if os.environ.get("LOCAL_SUBAGENT", "on" if _BRAIN_MODEL.startswith("mistral") else "off").lower() != "on":
+        return None
+    model, completion = _ollama_brain("LOCAL_SUBAGENT_MODEL", "qwen3:8b")
+    from mistralai.vibe.harness.runtime.completion import parse_completion_config
+
+    return agents.Subagent(
+        name="assistant-local",
+        description="Sous-agent local (Ollama) pour un second avis, reformuler ou répondre "
+        "aux questions simples sans consommer le quota du cerveau principal.",
+        instructions=(
+            "Tu es un assistant d'analyse de données. Tu réponds de façon concise et factuelle "
+            "en français. Tu n'as pas accès aux outils ni aux fichiers : tu travailles uniquement "
+            "à partir du contexte que l'agent principal te transmet."
+        ),
+        model=model,
+        completion=parse_completion_config(completion),
+    )
+
+
 _BRAIN_MODEL, _COMPLETION = _brain()
 
 ALPHAFOLD_API = "https://alphafold.ebi.ac.uk/api/prediction"
@@ -756,6 +778,7 @@ def _top_effects(adata, n: int) -> list[dict[str, Any]]:
         rows.append(row)
     return rows
 
+_subagent = _local_subagent()
 agent = agents.Agent(
     model=_BRAIN_MODEL,
     completion=_COMPLETION,
@@ -779,4 +802,5 @@ agent = agents.Agent(
         clinicaltrials_search,
     ],
     connectors=[agents.connector("google_drive_mcp"), agents.connector("sharepoint_mcp")],
+    subagents=[_subagent] if _subagent else [],
 )

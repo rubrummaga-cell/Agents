@@ -118,3 +118,29 @@ ollama pull gemma3:12b
 
 Attention : les petits modèles locaux sont moins fiables pour appeler les outils — si Gemma
 répond sans appeler d'outil, remontez de taille (12b minimum, 27b si votre machine le permet).
+
+## Sous-agent local : Mistral + Qwen en même temps
+
+Avec `AGENT_BRAIN=mistral`, l'agent embarque automatiquement un **sous-agent local**
+(`assistant-local`) qui tourne sur Qwen 3 via Ollama. Dans le même chat, le cerveau principal
+(Mistral) peut déléguer certaines demandes au sous-agent — second avis, reformulation, questions
+simples — sans consommer votre quota Mistral. Vous ne voyez pas la différence : vous posez une
+question, l'agent décide seul qui répond.
+
+Prérequis (une seule fois) :
+
+```bash
+ollama pull qwen3:8b
+```
+
+Variables du `.env` :
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `LOCAL_SUBAGENT` | `on` si le cerveau est `mistral`, sinon `off` | `off` pour désactiver le sous-agent |
+| `LOCAL_SUBAGENT_MODEL` | `qwen3:8b` | Tout modèle Ollama local (ex. `gemma4:12b`) |
+
+Notes : le sous-agent n'a pas accès aux outils ni aux fichiers — il ne fait que raisonner sur le
+contexte transmis. Ollama doit être lancé au moment de la délégation ; sinon le tour principal
+peut échouer : désactivez alors avec `LOCAL_SUBAGENT=off`. Les cerveaux locaux (`qwen3`, `gemma`,
+etc.) n'activent pas le sous-agent par défaut (le cerveau est déjà gratuit).
