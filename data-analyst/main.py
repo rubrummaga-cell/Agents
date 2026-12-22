@@ -575,7 +575,7 @@ def _brain() -> tuple[str, dict[str, Any] | None]:
         return _ollama_brain("LLAMA_MODEL", "llama3.3:70b-instruct-q4_K_M")
     if choice == "ollama":
         return _ollama_brain("OLLAMA_MODEL", GEMMA_MODEL)
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     return model, {
         "type": "openai",
         "model": model,
