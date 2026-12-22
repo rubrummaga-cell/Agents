@@ -92,7 +92,7 @@ L'agent a un cerveau par tour, choisi par la variable `AGENT_BRAIN` du `.env` :
 | `mistral` | `mistral-medium-latest` | `MISTRAL_API_KEY=votre-clé` |
 | `gemma` | `gemma3:12b` en local via Ollama | Ollama lancé + `ollama pull gemma3:12b` ; optionnels : `GEMMA_MODEL`, `OLLAMA_BASE_URL` |
 | `gemma-qat` | `gemma3:12b-it-qat` en local (QAT : ~2x moins de mémoire à qualité quasi identique) | `ollama pull gemma3:12b-it-qat` ; optionnel : `GEMMA_QAT_MODEL` |
-| `medgemma` | `medgemma:4b-it-q4` en local (modèle médical Google : QCM médicaux, rapports d'imagerie) | `ollama pull medgemma:4b-it-q4` ; variantes : `4b`, `4b-it-q8`, `27b`, `27b-it-q4`/`q8` ; optionnel : `MEDGEMMA_MODEL` |
+| `medgemma` | `medgemma:4b-it-q4_K_M` en local (modèle médical Google : QCM médicaux, rapports d'imagerie) | `ollama pull medgemma:4b-it-q4_K_M` ; variantes : `4b`, `4b-it-q8_0`, `27b`, `27b-it-q4_K_M`/`q8_0` ; optionnel : `MEDGEMMA_MODEL` |
 | `ollama` | n'importe quel modèle Ollama local | `ollama pull <modele>` + `OLLAMA_MODEL=<modele>` dans le `.env` |
 
 Le repli est manuel mais instantané : changez `AGENT_BRAIN` dans le `.env` et relancez. En cas de

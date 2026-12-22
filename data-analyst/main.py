@@ -292,7 +292,7 @@ GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 GEMMA_MODEL = "gemma3:12b"
 GEMMA_QAT_MODEL = "gemma3:12b-it-qat"
-MEDGEMMA_MODEL = "medgemma:4b-it-q4"
+MEDGEMMA_MODEL = "medgemma:4b-it-q4_K_M"
 
 
 def _ollama_brain(model_env_var: str, default_model: str) -> tuple[str, dict[str, Any]]:
