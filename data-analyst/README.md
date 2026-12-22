@@ -81,3 +81,27 @@ mistral agents deploy
 
 La session d'un agent déployé est durable : elle survit aux redémarrages et est stockée par
 Mistral (durée par défaut : 24 h).
+
+## Cerveau : Gemini, Mistral ou Gemma locale
+
+L'agent a un cerveau par tour, choisi par la variable `AGENT_BRAIN` du `.env` :
+
+| `AGENT_BRAIN` | Modèle | Ce qu'il faut dans le `.env` |
+| --- | --- | --- |
+| `gemini` (défaut) | `gemini-2.5-flash` via l'API Gemini (palier gratuit, ~10 req/min) | `GEMINI_API_KEY=votre-clé` (clé gratuite : aistudio.google.com) |
+| `mistral` | `mistral-medium-latest` | `MISTRAL_API_KEY=votre-clé` |
+| `gemma` | `gemma3:12b` en local via Ollama | Ollama lancé + `ollama pull gemma3:12b` ; optionnels : `GEMMA_MODEL`, `OLLAMA_BASE_URL` |
+
+Le repli est manuel mais instantané : changez `AGENT_BRAIN` dans le `.env` et relancez. En cas de
+429 ponctuel, le SDK retente automatiquement 5 fois avant d'échouer. Les modèles se règlent avec
+`GEMINI_MODEL` / `GEMMA_MODEL`.
+
+Installer le cerveau local Gemma :
+
+```bash
+# https://ollama.com/download puis :
+ollama pull gemma3:12b
+```
+
+Attention : les petits modèles locaux sont moins fiables pour appeler les outils — si Gemma
+répond sans appeler d'outil, remontez de taille (12b minimum, 27b si votre machine le permet).

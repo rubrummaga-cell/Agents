@@ -288,6 +288,33 @@ Règles impératives :
 
 ALPHA_GENOME_ENV_VAR = "ALPHA_GENOME_API_KEY"
 
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+
+
+def _brain() -> tuple[str, dict[str, Any] | None]:
+    """Pick the agent's model from AGENT_BRAIN: gemini (default), mistral or gemma (local Ollama)."""
+    choice = os.environ.get("AGENT_BRAIN", "gemini").lower()
+    if choice == "mistral":
+        return "mistral-medium-latest", None
+    if choice == "gemma":
+        model = os.environ.get("GEMMA_MODEL", "gemma3:12b")
+        return model, {
+            "type": "openai",
+            "model": model,
+            "base_url": os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
+            "api_key_env_var": "OLLAMA_API_KEY",
+        }
+    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    return model, {
+        "type": "openai",
+        "model": model,
+        "base_url": GEMINI_BASE_URL,
+        "api_key_env_var": "GEMINI_API_KEY",
+    }
+
+
+_BRAIN_MODEL, _COMPLETION = _brain()
+
 ALPHAFOLD_API = "https://alphafold.ebi.ac.uk/api/prediction"
 
 
@@ -459,7 +486,8 @@ def _top_effects(adata, n: int) -> list[dict[str, Any]]:
     return rows
 
 agent = agents.Agent(
-    model="mistral-medium-latest",
+    model=_BRAIN_MODEL,
+    completion=_COMPLETION,
     name="data-analyst",
     description="Analyste de données conversationnel : CSV depuis Google Drive ou OneDrive, réponses chiffrées via des outils fixes (chargement, description, filtres, agrégats).",
     instructions=INSTRUCTIONS,
