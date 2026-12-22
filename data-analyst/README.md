@@ -91,6 +91,9 @@ L'agent a un cerveau par tour, choisi par la variable `AGENT_BRAIN` du `.env` :
 | `gemini` (défaut) | `gemini-2.5-flash` via l'API Gemini (palier gratuit, ~10 req/min) | `GEMINI_API_KEY=votre-clé` (clé gratuite : aistudio.google.com) |
 | `mistral` | `mistral-medium-latest` | `MISTRAL_API_KEY=votre-clé` |
 | `gemma` | `gemma3:12b` en local via Ollama | Ollama lancé + `ollama pull gemma3:12b` ; optionnels : `GEMMA_MODEL`, `OLLAMA_BASE_URL` |
+| `gemma-qat` | `gemma3:12b-it-qat` en local (QAT : ~2x moins de mémoire à qualité quasi identique) | `ollama pull gemma3:12b-it-qat` ; optionnel : `GEMMA_QAT_MODEL` |
+| `medgemma` | `medgemma:4b-it-q4` en local (modèle médical Google : QCM médicaux, rapports d'imagerie) | `ollama pull medgemma:4b-it-q4` ; variantes : `4b`, `4b-it-q8`, `27b`, `27b-it-q4`/`q8` ; optionnel : `MEDGEMMA_MODEL` |
+| `ollama` | n'importe quel modèle Ollama local | `ollama pull <modele>` + `OLLAMA_MODEL=<modele>` dans le `.env` |
 
 Le repli est manuel mais instantané : changez `AGENT_BRAIN` dans le `.env` et relancez. En cas de
 429 ponctuel, le SDK retente automatiquement 5 fois avant d'échouer. Les modèles se règlent avec

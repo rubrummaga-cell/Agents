@@ -290,20 +290,35 @@ ALPHA_GENOME_ENV_VAR = "ALPHA_GENOME_API_KEY"
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
 
+GEMMA_MODEL = "gemma3:12b"
+GEMMA_QAT_MODEL = "gemma3:12b-it-qat"
+MEDGEMMA_MODEL = "medgemma:4b-it-q4"
+
+
+def _ollama_brain(model_env_var: str, default_model: str) -> tuple[str, dict[str, Any]]:
+    model = os.environ.get(model_env_var, default_model)
+    return model, {
+        "type": "openai",
+        "model": model,
+        "base_url": os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
+        "api_key_env_var": "OLLAMA_API_KEY",
+    }
+
 
 def _brain() -> tuple[str, dict[str, Any] | None]:
-    """Pick the agent's model from AGENT_BRAIN: gemini (default), mistral or gemma (local Ollama)."""
+    """Pick the agent's model from AGENT_BRAIN: gemini (default), mistral, gemma, gemma-qat,
+    medgemma, or ollama (any local Ollama model via OLLAMA_MODEL)."""
     choice = os.environ.get("AGENT_BRAIN", "gemini").lower()
     if choice == "mistral":
         return "mistral-medium-latest", None
     if choice == "gemma":
-        model = os.environ.get("GEMMA_MODEL", "gemma3:12b")
-        return model, {
-            "type": "openai",
-            "model": model,
-            "base_url": os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
-            "api_key_env_var": "OLLAMA_API_KEY",
-        }
+        return _ollama_brain("GEMMA_MODEL", GEMMA_MODEL)
+    if choice == "gemma-qat":
+        return _ollama_brain("GEMMA_QAT_MODEL", GEMMA_QAT_MODEL)
+    if choice == "medgemma":
+        return _ollama_brain("MEDGEMMA_MODEL", MEDGEMMA_MODEL)
+    if choice == "ollama":
+        return _ollama_brain("OLLAMA_MODEL", GEMMA_MODEL)
     model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
     return model, {
         "type": "openai",
