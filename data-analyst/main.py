@@ -557,7 +557,7 @@ def _ollama_brain(model_env_var: str, default_model: str) -> tuple[str, dict[str
 
 def _brain() -> tuple[str, dict[str, Any] | None]:
     """Pick the agent's model from AGENT_BRAIN: gemini (default), mistral, gemma, gemma-qat,
-    medgemma, or ollama (any local Ollama model via OLLAMA_MODEL)."""
+    medgemma, qwen3, deepseek-r1, llama3.3, or ollama (any local Ollama model via OLLAMA_MODEL)."""
     choice = os.environ.get("AGENT_BRAIN", "gemini").lower()
     if choice == "mistral":
         return "mistral-medium-latest", None
@@ -567,6 +567,12 @@ def _brain() -> tuple[str, dict[str, Any] | None]:
         return _ollama_brain("GEMMA_QAT_MODEL", GEMMA_QAT_MODEL)
     if choice == "medgemma":
         return _ollama_brain("MEDGEMMA_MODEL", MEDGEMMA_MODEL)
+    if choice == "qwen3":
+        return _ollama_brain("QWEN3_MODEL", "qwen3:8b")
+    if choice == "deepseek-r1":
+        return _ollama_brain("DEEPSEEK_MODEL", "deepseek-r1:8b")
+    if choice == "llama3.3":
+        return _ollama_brain("LLAMA_MODEL", "llama3.3:70b-instruct-q4_K_M")
     if choice == "ollama":
         return _ollama_brain("OLLAMA_MODEL", GEMMA_MODEL)
     model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
